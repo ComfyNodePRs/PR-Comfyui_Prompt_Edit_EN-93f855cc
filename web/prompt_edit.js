@@ -3,6 +3,9 @@
  * Provides UI for editing prompts with pause/continue functionality
  */
 
+// Original work Copyright (c) xuchenxu168
+// Modified 2026 by VRAM-Hoarder: Added interrupt handling, autostart_large_editor toggle, and English UI.
+
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
@@ -43,7 +46,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
 
     // Create title
     const title = document.createElement('h3');
-    title.textContent = '✏️ 编辑提示词';
+    title.textContent = '✏️ Edit Prompt';
     title.style.cssText = `
         margin: 0 0 10px 0;
         color: #4a9eff;
@@ -53,7 +56,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
 
     // Create subtitle with instructions
     const subtitle = document.createElement('p');
-    subtitle.textContent = '在下方编辑文本，完成后点击"继续执行"按钮';
+    subtitle.textContent = 'Edit the text below, then click the "Continue" button when done';
     subtitle.style.cssText = `
         margin: 0 0 15px 0;
         color: #aaa;
@@ -90,7 +93,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
 
     // Create confirm button
     const confirmButton = document.createElement('button');
-    confirmButton.textContent = '✓ 继续执行';
+    confirmButton.textContent = '✓ Continue';
     confirmButton.style.cssText = `
         padding: 10px 20px;
         background: #4CAF50;
@@ -110,7 +113,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
 
     // Create cancel button
     const cancelButton = document.createElement('button');
-    cancelButton.textContent = '✗ 取消';
+    cancelButton.textContent = '✗ Cancel';
     cancelButton.style.cssText = `
         padding: 10px 20px;
         background: #f44336;
@@ -160,7 +163,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
             } else if (response.status === 404) {
                 // Session not found - workflow already completed
                 console.warn('Session not found, workflow already completed');
-                alert('工作流已完成，无法继续编辑。请重新运行工作流。');
+                alert('The workflow has already finished and can no longer be edited. Please run the workflow again.');
                 // Close dialog anyway
                 overlay.remove();
                 activeDialogs.delete(sessionId);
@@ -170,11 +173,11 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
                 }
             } else {
                 console.error('Failed to confirm prompt edit');
-                alert('确认失败，请重试');
+                alert('Confirmation failed, please try again');
             }
         } catch (error) {
             console.error('Error confirming prompt edit:', error);
-            alert('确认失败: ' + error.message);
+            alert('Confirmation failed: ' + error.message);
         }
     };
 
@@ -202,7 +205,7 @@ function createEditDialog(sessionId, text, nodeId, onConfirmCallback, node = nul
                 activeDialogs.delete(sessionId);
             } else {
                 console.error('Failed to cancel prompt edit');
-                alert('取消失败，请重试');
+                alert('Cancel failed, please try again');
             }
         } catch (error) {
             console.error('Error canceling prompt edit:', error);
@@ -270,7 +273,7 @@ app.registerExtension({
     async setup() {
         // Listen for session_id from the server
         api.addEventListener("prompt_edit_session", (event) => {
-            const { session_id, node_id, text } = event.detail;
+            const { session_id, node_id, text, autostart } = event.detail;
 
             console.log('Prompt edit session received:', {
                 session_id,
@@ -291,17 +294,23 @@ app.registerExtension({
                     app.graph.setDirtyCanvas(true);
                 }
 
-                // Automatically open the edit dialog
-                createEditDialog(session_id, text, node_id, (editedText) => {
-                    // Update the node's text widget when dialog is confirmed
-                    if (textWidget) {
-                        textWidget.value = editedText;
-                        node.current_text = editedText;
-                        app.graph.setDirtyCanvas(true);
-                    }
-                }, node);
+                // Open the edit dialog automatically if the "Autostart Large Editor" switch is on
+                // The server sends the switch value it executed with; fall back to the widget value.
+                const autostartWidget = node.widgets.find(w => w.name === "autostart_large_editor");
+                const shouldAutostart = (autostart !== undefined) ? !!autostart : !!(autostartWidget && autostartWidget.value);
+                console.log('Prompt Edit autostart:', { fromServer: autostart, widget: autostartWidget ? autostartWidget.value : 'widget not found', shouldAutostart });
+                if (shouldAutostart) {
+                    createEditDialog(session_id, text, node_id, (editedText) => {
+                        // Update the node's text widget when dialog is confirmed
+                        if (textWidget) {
+                            textWidget.value = editedText;
+                            node.current_text = editedText;
+                            app.graph.setDirtyCanvas(true);
+                        }
+                    }, node);
+                }
 
-                console.log(`Session ID ${session_id} stored on node ${node_id}, dialog opened`);
+                console.log(`Session ID ${session_id} stored on node ${node_id}`);
             }
         });
     },
@@ -328,10 +337,10 @@ app.registerExtension({
                 // We'll update it when text arrives from the server
 
                 // Add an "Open Large Editor" button that opens the dialog
-                const editButton = this.addWidget("button", "📝 打开大编辑器", null, () => {
+                const editButton = this.addWidget("button", "📝 Open Large Editor", null, () => {
                     // Check if we have a valid session_id
                     if (!this.session_id) {
-                        alert('请先运行工作流以加载文本');
+                        alert('Please run the workflow first to load the text');
                         return;
                     }
 
@@ -350,13 +359,13 @@ app.registerExtension({
                             app.graph.setDirtyCanvas(true);
                         }, this);
                     } else {
-                        alert('请先运行工作流以加载文本');
+                        alert('Please run the workflow first to load the text');
                     }
                 });
                 editButton.serialize = false;
 
                 // Add a "Continue" button
-                const continueButton = this.addWidget("button", "✓ 继续执行", null, () => {
+                const continueButton = this.addWidget("button", "✓ Continue", null, () => {
                     // Find the text widget
                     const textWidget = this.widgets.find(w => w.name === "edited_text_widget");
                     const editedText = textWidget ? textWidget.value : this.current_text;
@@ -378,20 +387,20 @@ app.registerExtension({
                                 // Clear session_id after confirmation
                                 this.session_id = null;
                                 // Visual feedback
-                                continueButton.name = "✓ 已继续";
+                                continueButton.name = "✓ Continued";
                                 setTimeout(() => {
-                                    continueButton.name = "✓ 继续执行";
+                                    continueButton.name = "✓ Continue";
                                 }, 2000);
                             } else {
                                 console.error('Failed to confirm prompt edit');
-                                alert('确认失败，请重试');
+                                alert('Confirmation failed, please try again');
                             }
                         }).catch(error => {
                             console.error('Error confirming prompt edit:', error);
-                            alert('确认失败: ' + error.message);
+                            alert('Confirmation failed: ' + error.message);
                         });
                     } else {
-                        alert('请先运行工作流');
+                        alert('Please run the workflow first');
                     }
                 });
                 continueButton.serialize = false;
@@ -402,5 +411,5 @@ app.registerExtension({
     }
 });
 
-console.log("Prompt Edit extension loaded");
+console.log("Prompt Edit extension loaded (autostart switch build)");
 
