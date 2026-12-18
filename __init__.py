@@ -3,11 +3,15 @@ ComfyUI Prompt Edit Node
 A node that pauses execution and allows users to edit the prompt text before continuing.
 """
 
+# Original work Copyright (c) xuchenxu168
+# Modified 2026 by VRAM-Hoarder: Added interrupt handling, autostart_large_editor toggle, and English UI.
+
 import time
 import uuid
 import server
 from aiohttp import web
 import asyncio
+from comfy.model_management import throw_exception_if_processing_interrupted
 
 # Global storage for pending prompts
 pending_prompts = {}
@@ -22,12 +26,18 @@ class PromptEdit:
         return {
             "required": {
                 "text": ("STRING", {
-                    "forceInput": True,  # 强制通过连线输入
+                    "forceInput": True,  # force input via connection
                 }),
                 "edited_text_widget": ("STRING", {
-                    "multiline": True,  # 多行文本框
+                    "multiline": True,  # multiline text box
                     "default": "",
                     "dynamicPrompts": False
+                }),
+                "autostart_large_editor": ("BOOLEAN", {
+                    "default": False,
+                    "label": "Autostart Large Editor",  # shown in newer ComfyUI frontends
+                    "tooltip": "Open the large popup editor automatically when the workflow pauses. "
+                               "If off, edit the text in the node and click Continue.",
                 }),
             },
             "hidden": {
@@ -46,7 +56,7 @@ class PromptEdit:
     def __init__(self):
         self.type = "Prompt_Edit"
 
-    def edit_prompt(self, text, edited_text_widget, unique_id=None, prompt=None, extra_pnginfo=None):
+    def edit_prompt(self, text, edited_text_widget, autostart_large_editor=False, unique_id=None, prompt=None, extra_pnginfo=None):
         """
         Main function that pauses execution and waits for user input.
         """
@@ -86,7 +96,8 @@ class PromptEdit:
                         {
                             "session_id": session_id,
                             "node_id": unique_id,
-                            "text": text
+                            "text": text,
+                            "autostart": bool(autostart_large_editor)
                         },
                         prompt_server.client_id
                     )
@@ -99,7 +110,8 @@ class PromptEdit:
                         {
                             "session_id": session_id,
                             "node_id": unique_id,
-                            "text": text
+                            "text": text,
+                            "autostart": bool(autostart_large_editor)
                         },
                         prompt_server.client_id
                     ),
@@ -112,21 +124,23 @@ class PromptEdit:
         timeout = 3600  # 1 hour timeout
         start_time = time.time()
 
-        while not pending_prompts[session_id]["confirmed"]:
-            time.sleep(0.1)  # Poll every 100ms
+        try:
+            while not pending_prompts[session_id]["confirmed"]:
+                time.sleep(0.1)  # Poll every 100ms
 
-            # Check timeout
-            if time.time() - start_time > timeout:
-                print(f"Prompt edit timeout for session {session_id}")
-                # Clean up
-                del pending_prompts[session_id]
-                raise Exception("编辑超时（1小时）")
+                # Abort immediately if the user pressed Stop/Interrupt in ComfyUI
+                throw_exception_if_processing_interrupted()
 
-        # Get the edited text
-        edited_text = pending_prompts[session_id]["edited_text"]
+                # Check timeout
+                if time.time() - start_time > timeout:
+                    print(f"Prompt edit timeout for session {session_id}")
+                    raise Exception("Edit timed out (1 hour)")
 
-        # Clean up
-        del pending_prompts[session_id]
+            # Get the edited text
+            edited_text = pending_prompts[session_id]["edited_text"]
+        finally:
+            # Always clean up the session (confirm, interrupt, timeout or error)
+            pending_prompts.pop(session_id, None)
 
         return {
             "ui": {"text": [edited_text]},
