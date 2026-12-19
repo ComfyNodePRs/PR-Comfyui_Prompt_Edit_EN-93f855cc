@@ -12,12 +12,12 @@
 
 ## 🆕 What's different from the original
 
-| Change | Details |
-|--------|---------|
-| 🌐 **English UI** | Dialog title, buttons, alerts and the timeout message are translated to English, and so are the code comments. |
-| ⏹️ **Stop/Interrupt works while waiting** | The original wait loop never checked for an interrupt, so pressing Stop in ComfyUI had no effect until you clicked Continue or the 1 hour timeout hit. The node now aborts immediately when the run is interrupted. |
-| 🧹 **Session cleanup** | The pending session is now removed in a `finally` block, so it is cleaned up on confirm, interrupt, timeout and errors. |
-| 🔀 **"Autostart Large Editor" switch** | New boolean input on the node. Off (default): edit the text directly in the node and click **Continue**. On: the large popup editor opens automatically when the workflow pauses, as in the original. The **Open Large Editor** button works in both modes. |
+| Change                                    | Details                                                                                                                                                                                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🌐 **English UI**                         | Dialog title, buttons, alerts and the timeout message are translated to English, and so are the code comments.                                                                                                                                              |
+| ⏹️ **Stop/Interrupt works while waiting** | The original wait loop never checked for an interrupt, so pressing Stop in ComfyUI had no effect until you clicked Continue or the 1 hour timeout hit. The node now aborts immediately when the run is interrupted.                                         |
+| 🧹 **Session cleanup**                    | The pending session is now removed in a `finally` block, so it is cleaned up on confirm, interrupt, timeout and errors.                                                                                                                                     |
+| 🔀 **"Autostart Large Editor" switch**    | New boolean input on the node. Off (default): edit the text directly in the node and click **Continue**. On: the large popup editor opens automatically when the workflow pauses, as in the original. The **Open Large Editor** button works in both modes. |
 
 The new switch is the last widget on the node, so workflows saved with the original node still load and simply get the default value.
 
@@ -129,16 +129,20 @@ Closing the popup with **✗ Cancel** does not stop the workflow. It keeps waiti
 └─────────────────────────────────────┘
 ```
 
+## ![](C:/Users/Gamer/AppData/Roaming/marktext/images/2026-12-19-01-02-35-image.png)
+
+
+
 ## ⚙️ Technical details
 
 ### Node parameters
 
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `text` | STRING (input) | Text received from another node (forced connection input) |
-| `edited_text_widget` | STRING (widget) | Multiline text box inside the node |
+| Parameter                | Type             | Description                                                                          |
+| ------------------------ | ---------------- | ------------------------------------------------------------------------------------ |
+| `text`                   | STRING (input)   | Text received from another node (forced connection input)                            |
+| `edited_text_widget`     | STRING (widget)  | Multiline text box inside the node                                                   |
 | `autostart_large_editor` | BOOLEAN (widget) | Open the large popup editor automatically when the workflow pauses. Default: `False` |
-| `edited_text` | STRING (output) | The edited text |
+| `edited_text`            | STRING (output)  | The edited text                                                                      |
 
 ### How it works
 
@@ -153,11 +157,11 @@ Closing the popup with **✗ Cancel** does not stop the workflow. It keeps waiti
 
 ### API endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/prompt_edit/update` | POST | Update text (auto-save, 500 ms debounce) |
-| `/prompt_edit/confirm` | POST | Confirm the edit and continue execution |
-| `/prompt_edit/cancel` | POST | Close the dialog (the workflow keeps waiting) |
+| Endpoint               | Method | Description                                   |
+| ---------------------- | ------ | --------------------------------------------- |
+| `/prompt_edit/update`  | POST   | Update text (auto-save, 500 ms debounce)      |
+| `/prompt_edit/confirm` | POST   | Confirm the edit and continue execution       |
+| `/prompt_edit/cancel`  | POST   | Close the dialog (the workflow keeps waiting) |
 
 ### Timeout
 
