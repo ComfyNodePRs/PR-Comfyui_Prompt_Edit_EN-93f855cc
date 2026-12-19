@@ -129,7 +129,7 @@ Closing the popup with **✗ Cancel** does not stop the workflow. It keeps waiti
 └─────────────────────────────────────┘
 ```
 
-## ![](C:/Users/Gamer/AppData/Roaming/marktext/images/2026-12-19-01-02-35-image.png)
+## ![](https://github.com/VRAM-Hoarder/Comfyui_Prompt_Edit_EN/tree/main/assets/Node.png)
 
 
 
