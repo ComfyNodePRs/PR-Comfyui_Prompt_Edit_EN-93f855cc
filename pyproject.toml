@@ -1,7 +1,7 @@
 [project]
 name = "prompt_edit_en"
 description = "Prompt Edit EN is a custom node designed for ComfyUI that allows you to pause, edit text prompts, and then continue during workflow execution. Very useful for scenarios where prompts need to be dynamically adjusted during the generation process, for example to check and modify LLM outputs before rendering."
-version = "3.0.2"
+version = "3.0.3"
 license = {file = "LICENSE"}
 dependencies = []
 
@@ -17,7 +17,7 @@ Repository = "https://github.com/VRAM-Hoarder/Comfyui_Prompt_Edit_EN"
 
 [tool.comfy]
 PublisherId = "vram-hoarder"
-DisplayName = "Comfyui_Prompt_Edit_EN"
+DisplayName = "Prompt Edit EN"
 Icon = ""
 includes = []
 
